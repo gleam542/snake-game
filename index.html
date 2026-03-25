@@ -149,10 +149,42 @@
         #btn-left { top: 50%; left: 0; transform: translateY(-50%); }
         #btn-right { top: 50%; right: 0; transform: translateY(-50%); }
 
+        /* 速度控制 */
+        #speed-controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .speed-btn {
+            padding: 6px 16px;
+            border: 2px solid rgba(0, 255, 100, 0.3);
+            border-radius: 8px;
+            background: rgba(0, 255, 100, 0.05);
+            color: #888;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .speed-btn:hover {
+            border-color: rgba(0, 255, 100, 0.6);
+            color: #aaa;
+        }
+
+        .speed-btn.active {
+            border-color: #00ff64;
+            background: rgba(0, 255, 100, 0.15);
+            color: #00ff64;
+            box-shadow: 0 0 10px rgba(0, 255, 100, 0.2);
+        }
+
         @media (max-width: 600px) {
             h1 { font-size: 24px; }
             #info { font-size: 14px; gap: 15px; }
             #mobile-controls { display: block; }
+            .speed-btn { padding: 5px 12px; font-size: 12px; }
         }
     </style>
 </head>
@@ -162,6 +194,12 @@
         <span><span class="label">分數: </span><span class="value" id="score">0</span></span>
         <span><span class="label">最高分: </span><span class="value" id="highscore">0</span></span>
         <span><span class="label">速度: </span><span class="value" id="speed">1</span></span>
+    </div>
+    <div id="speed-controls">
+        <button class="speed-btn" data-speed="slow" onclick="setSpeed('slow')">慢 (1)</button>
+        <button class="speed-btn active" data-speed="normal" onclick="setSpeed('normal')">中 (2)</button>
+        <button class="speed-btn" data-speed="fast" onclick="setSpeed('fast')">快 (3)</button>
+        <button class="speed-btn" data-speed="insane" onclick="setSpeed('insane')">極速 (4)</button>
     </div>
     <div style="position:relative; display:inline-block;">
         <canvas id="game" width="400" height="400"></canvas>
@@ -202,6 +240,27 @@
         let particles = [];
         let gameRunning = false;
         let canChangeDir = true;
+
+        const speedPresets = {
+            slow:   { base: 200, min: 80, step: 8,  label: '慢' },
+            normal: { base: 150, min: 50, step: 10, label: '中' },
+            fast:   { base: 100, min: 35, step: 8,  label: '快' },
+            insane: { base: 70,  min: 25, step: 6,  label: '極速' },
+        };
+        let currentSpeedKey = 'normal';
+
+        function setSpeed(key) {
+            currentSpeedKey = key;
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.speed-btn[data-speed="${key}"]`).classList.add('active');
+
+            if (gameRunning) {
+                const preset = speedPresets[key];
+                gameSpeed = Math.max(preset.min, preset.base - (level - 1) * preset.step);
+                clearInterval(gameLoop);
+                gameLoop = setInterval(update, gameSpeed);
+            }
+        }
 
         highScore = parseInt(localStorage.getItem('snakeHighScore') || '0');
         highscoreEl.textContent = highScore;
@@ -252,7 +311,7 @@
             nextDir = { x: 1, y: 0 };
             score = 0;
             level = 1;
-            gameSpeed = 150;
+            gameSpeed = speedPresets[currentSpeedKey].base;
             specialFood = null;
             particles = [];
             scoreEl.textContent = '0';
@@ -325,7 +384,8 @@
                 const newLevel = Math.floor(score / 50) + 1;
                 if (newLevel > level) {
                     level = newLevel;
-                    gameSpeed = Math.max(50, 150 - (level - 1) * 10);
+                    const preset = speedPresets[currentSpeedKey];
+                    gameSpeed = Math.max(preset.min, preset.base - (level - 1) * preset.step);
                     speedEl.textContent = level;
                     clearInterval(gameLoop);
                     gameLoop = setInterval(update, gameSpeed);
@@ -530,6 +590,10 @@
                 case 'ArrowRight': case 'd': case 'D':
                     if (dir.x !== -1) { nextDir = { x: 1, y: 0 }; canChangeDir = false; }
                     break;
+                case '1': setSpeed('slow'); break;
+                case '2': setSpeed('normal'); break;
+                case '3': setSpeed('fast'); break;
+                case '4': setSpeed('insane'); break;
             }
             e.preventDefault();
         });
